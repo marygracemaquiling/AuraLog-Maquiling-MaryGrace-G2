@@ -4,8 +4,15 @@
     <h2>{{ action }} Migraine Episode</h2>
     <p>Record attack timing, pain severity (1–10), symptoms, and potential triggers.</p>
 
-    <form method="POST">
+    <form method="POST" novalidate>
         {% csrf_token %}
+
+        {% if form.non_field_errors %}
+            <div style="color: #991b1b; background: #fee2e2; padding: 10px; border-radius: 4px; margin-bottom: 15px;">
+                {{ form.non_field_errors }}
+            </div>
+        {% endif %}
+
         {% for field in form %}
             <div style="margin-bottom: 15px;">
                 <label style="font-weight: bold; display: block; margin-bottom: 5px;">{{ field.label }}</label>
