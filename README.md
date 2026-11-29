@@ -12,3 +12,19 @@ AuraLog is a role-based web application built with Django and Supabase (PostgreS
    ```bash
    git clone [https://github.com/marygracemaquiling/AuraLog-Maquiling-MaryGrace-G2.git](https://github.com/marygracemaquiling/AuraLog-Maquiling-MaryGrace-G2.git)
    cd AuraLog-Maquiling-MaryGrace-G2
+
+## Running Tests
+Activate your virtual environment and run the Django test suite:
+
+```bash
+venv\Scripts\activate.bat
+python manage.py test --keepdb
+
+## Testing Custom Error Pages (404 / 500)
+
+Django renders custom `templates/404.html` and `templates/500.html` pages when `DEBUG` is set to `False` in `.env`:
+
+1. Ensure `ALLOWED_HOSTS` includes `127.0.0.1` and `localhost` (or your host).
+2. Set `DEBUG=False` in `.env` and restart the development server.
+3. Visit a nonexistent route (such as `/nonexistent-page/`) to verify the custom `404` page.
+4. Set `DEBUG=True` back in `.env` if you want Django's debug view during local development.

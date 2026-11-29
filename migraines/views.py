@@ -1,65 +1,120 @@
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from accounts.decorators import role_required
-from .models import MigraineLog
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.http import HttpResponseForbidden
+from django.shortcuts import get_object_or_404, redirect, render
+
 from .forms import MigraineLogForm
+from .models import MigraineLog
+
+
+def _is_patient(user):
+    return getattr(user, 'role', None) == 'patient'
+
+
+def _is_doctor(user):
+    return getattr(user, 'role', None) == 'doctor'
 
 
 @login_required
-@role_required('patient')
 def migraine_list(request):
-    logs = MigraineLog.objects.filter(patient=request.user)
+    if not _is_patient(request.user):
+        return HttpResponseForbidden("Only patients can view personal migraine logs.")
+
+    logs = (
+        MigraineLog.objects.filter(patient=request.user)
+        .select_related('patient')
+        .prefetch_related('symptoms', 'triggers')
+    )
     return render(request, 'migraines/migraine_list.html', {'logs': logs})
 
 
 @login_required
-@role_required('patient')
 def migraine_create(request):
+    if not _is_patient(request.user):
+        return HttpResponseForbidden("Only patients can create migraine logs.")
+
     if request.method == 'POST':
         form = MigraineLogForm(request.POST)
         if form.is_valid():
-            log = form.save(commit=False)
-            log.patient = request.user
-            log.save()
-            form.save_m2m()
-            messages.success(request, "Migraine episode logged successfully!")
+            with transaction.atomic():
+                migraine_log = form.save(commit=False)
+                migraine_log.patient = request.user
+                migraine_log.save()
+                form.save_m2m()
+            messages.success(request, "Migraine episode logged successfully.")
             return redirect('migraine_list')
-        else:
-            messages.error(request, "Please correct the errors below.")
+        messages.error(request, "Please correct the errors below before saving.")
     else:
         form = MigraineLogForm()
-    return render(request, 'migraines/migraine_form.html', {'form': form, 'action': 'Log New'})
+
+    return render(
+        request,
+        'migraines/migraine_form.html',
+        {'form': form, 'action': 'Log New'},
+    )
 
 
 @login_required
-@role_required('doctor')
-def doctor_shared_logs(request):
-    shared_logs = MigraineLog.objects.filter(is_shared_with_doctor=True).select_related('patient')
-    return render(request, 'migraines/doctor_shared_logs.html', {'shared_logs': shared_logs})
-
-@login_required
-@role_required('patient')
 def migraine_update(request, pk):
-    log = get_object_or_404(MigraineLog, pk=pk, patient=request.user)
+    if not _is_patient(request.user):
+        return HttpResponseForbidden("Only patients can edit personal migraine logs.")
+
+    migraine_log = get_object_or_404(MigraineLog, pk=pk, patient=request.user)
+
     if request.method == 'POST':
-        form = MigraineLogForm(request.POST, instance=log)
+        form = MigraineLogForm(request.POST, instance=migraine_log)
         if form.is_valid():
-            form.save()
-            messages.success(request, "Migraine log updated successfully!")
+            with transaction.atomic():
+                updated_log = form.save(commit=False)
+                updated_log.patient = request.user
+                updated_log.save()
+                form.save_m2m()
+            messages.success(request, "Migraine episode updated successfully.")
             return redirect('migraine_list')
-        else:
-            messages.error(request, "Please fix the validation errors below.")
+        messages.error(request, "Please correct the errors below before updating.")
     else:
-        form = MigraineLogForm(instance=log)
-    return render(request, 'migraines/migraine_form.html', {'form': form, 'action': 'Edit'})
+        form = MigraineLogForm(instance=migraine_log)
+
+    return render(
+        request,
+        'migraines/migraine_form.html',
+        {'form': form, 'action': 'Edit', 'log': migraine_log},
+    )
+
 
 @login_required
-@role_required('patient')
 def migraine_delete(request, pk):
-    log = get_object_or_404(MigraineLog, pk=pk, patient=request.user)
+    if not _is_patient(request.user):
+        return HttpResponseForbidden("Only patients can delete personal migraine logs.")
+
+    migraine_log = get_object_or_404(MigraineLog, pk=pk, patient=request.user)
+
     if request.method == 'POST':
-        log.delete()
-        messages.success(request, "Migraine log deleted.")
+        with transaction.atomic():
+            migraine_log.delete()
+        messages.success(request, "Migraine episode deleted.")
         return redirect('migraine_list')
-    return render(request, 'migraines/migraine_confirm_delete.html', {'log': log})
+
+    return render(
+        request,
+        'migraines/migraine_confirm_delete.html',
+        {'log': migraine_log},
+    )
+
+
+@login_required
+def doctor_shared_logs(request):
+    if not _is_doctor(request.user):
+        return HttpResponseForbidden("Only doctors can view shared patient records.")
+
+    shared_logs = (
+        MigraineLog.objects.filter(is_shared_with_doctor=True)
+        .select_related('patient')
+        .prefetch_related('symptoms', 'triggers')
+    )
+    return render(
+        request,
+        'migraines/doctor_shared_logs.html',
+        {'logs': shared_logs},
+    )
