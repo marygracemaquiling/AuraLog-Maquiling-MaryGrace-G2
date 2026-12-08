@@ -28,3 +28,28 @@ Django renders custom `templates/404.html` and `templates/500.html` pages when `
 2. Set `DEBUG=False` in `.env` and restart the development server.
 3. Visit a nonexistent route (such as `/nonexistent-page/`) to verify the custom `404` page.
 4. Set `DEBUG=True` back in `.env` if you want Django's debug view during local development.
+
+## Deployment & Live Access
+
+- **Live Deployment URL:** `https://auralog-4c34.onrender.com`
+- **GitHub Repository:** `https://github.com/marygracemaquiling/AuraLog-Maquiling-MaryGrace-G2`
+
+### Test Accounts (Test Passwords Only)
+
+| Role | Username / Email | Test Password | Sample Data Included |
+| :--- | :--- | :--- | :--- |
+| **Patient** | `marygrace@cit.edu` | `hellomarie123..` | Sample migraine attack logs and shared clinical records |
+| **Doctor** | `mariegrace@cit.edu` | `hellomary123..` | Access to shared patient migraine records |
+
+### Deployment Steps Followed
+
+1. **Production Dependencies:** Installed `gunicorn` and `whitenoise` in the virtual environment and updated `requirements.txt`.
+2. **Production Settings (`auralog_project/settings.py`):**
+   - Configured `DEBUG` to read from the `DEBUG` environment variable (set to `False` on Render).
+   - Configured `SECRET_KEY` and Supabase PostgreSQL credentials (`DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`) via environment variables.
+   - Configured `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` from environment variables to include the Render HTTPS domain.
+   - Added `WhiteNoiseMiddleware` right after `SecurityMiddleware` and configured `STATIC_ROOT` (`staticfiles`) and `CompressedManifestStaticFilesStorage` for static assets.
+3. **Render Web Service & Database:**
+   - Connected the `main` branch of `AuraLog-Maquiling-MaryGrace-G2` to a Render Web Service backed by Supabase PostgreSQL.
+   - Set the build command to `pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate` and the start command to `gunicorn auralog_project.wsgi:application`.
+4. **Post-Deployment Verification:** Verified public HTTPS access, role-based login and migraine logging workflows, sample data visibility, and custom `404` error page rendering on invalid routes.
